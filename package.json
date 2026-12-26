@@ -1,0 +1,32 @@
+{
+  "name": "banthropic",
+  "version": "0.1.0",
+  "description": "Intelligence you can't access.",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev --local --ip 127.0.0.1",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "check": "tsc --noEmit && vitest run && wrangler deploy --dry-run --outdir dist && node test/worker.mjs",
+    "deploy": "wrangler deploy",
+    "smoke": "node test/worker.mjs"
+  },
+  "dependencies": {
+    "hono": "5.0.6"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@types/node": "26.6.12",
+    "openai": "7.82.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}
