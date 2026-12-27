@@ -1,6 +1,8 @@
-# Banthropic
+<h1 align="center">Banthropic</h1>
 
-**Intelligence you can't access.**　触不可及的智能。
+<p align="center"><em>Intelligence you can't access.</em></p>
+
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
 ```text
 GET  /health         200  OK
@@ -8,91 +10,74 @@ GET  /v1/models      200  OK
 POST /v1/messages    400  This organization has been disabled.
 ```
 
-🟢 所有系统运行正常。
+🟢 All systems operational.
 
-## 快速封号
+## Getting Banned
 
-我们把从注册到封号的流程缩短到了一次 API 调用。
+We've reduced the time from sign-up to suspension to a single API call.
 
-在你喜欢的客户端里填入下方地址、模型和 API Key，发一句「你好」。想体验自动降级，可以试试「你好？」。
+Set the base URL, model, and API key in your client, then send `hello`.
 
-| 接入方式 | Base URL | 模型 |
+| API | Base URL | Model |
 | --- | --- | --- |
 | Anthropic Messages | `https://banthropic.taffynya.workers.dev` | `claude-opus-5-6` |
 | OpenAI Chat Completions / Responses | `https://banthropic.taffynya.workers.dev/v1` | `anthropic/claude-opus-5-6` |
 
-## 如何获取 API Key？
+## How do I get an API key?
 
-所有以 `sk-ban-` 开头的 API Key 均已获得预先批准。
+All API keys beginning with `sk-ban-` are pre-approved.
 
-您可以自行生成一个，也可以使用朋友分享的 Key。这里有一个刚批下来的。
+Here's one we just approved.
 
 ```text
-sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG
+sk-ban-d2a7b7bac7967e31517360df814054351be584ff
 ```
 
-所有普通 Key 均享有动态账户状态。无需更换 Key 即可体验不同的报错。
+Your account status is not guaranteed.
 
-## 选择套餐
+## Choose your plan
 
-全系免费。想指定被拒绝的方式，请使用下列专属 Key。
+All plans are free. Choose how you'd like to be rejected.
 
-| 套餐 | API Key | 权益 |
+| Plan | API Key | Benefits |
 | --- | --- | --- |
-| 自动 | `sk-ban-auto` | Opus 5.6 有问号必触发 `frontier_llm`，没问号也有 25% 的机会 |
-| 个人 | `sk-ban-verify` | 先证明你是你 |
-| 团队 | `sk-ban-disabled` | 一人调用，全组停用 |
-| 科研 | `sk-ban-frontier-llm` | HTTP 200，输出 0 tokens |
-| 盲盒 | `sk-ban-random` | 封号、验证、内容过滤、前沿模型限制，四选一 |
-
-### 自动降级
-
-普通 Key 默认使用自动套餐。支持自动切换模型的客户端有机会体验完整流程。
-
-```text
-Opus 5.6  →  frontier_llm
-Opus 5.5  →  frontier_llm
-Opus 5    →  This organization has been disabled.
-```
-
-每次请求按当前模型处理。Opus 5.5 无需问号，直接选 Opus 5 可以跳过前两步。
+| Default | `sk-ban-auto` | You ask the questions. We question your intentions. |
+| Individual | `sk-ban-verify` | Remember, no Chinese. |
+| Team | `sk-ban-disabled` | Empower every employee to make a company-wide impact. |
+| Research | `sk-ban-frontier-llm` | Become an Anthropic competitor. No experience required. |
+| Mystery Box | `sk-ban-random` | Depends on our mood. |
 
 <details>
-<summary>我遇到的不是这几种</summary>
+<summary>More plans</summary>
 
-| API Key | 结果 |
+| API Key | Result |
 | --- | --- |
-| `sk-ban-oauth` | 403，组织不允许 OAuth |
-| `sk-ban-credential` | 400，凭据仅限 Claude Code 使用 |
-| `sk-ban-forbidden` | 403，`Request not allowed`。原因就说这么多 |
-| `sk-ban-fable` | `claude-fable-5` 返回历史 404，其他模型照常封号 |
-| `sk-ban-filter` / `sk-ban-filter-id` | 输出被过滤。后者附赠一个请求 ID |
-| `sk-ban-cyber` / `sk-ban-bio` / `sk-ban-reasoning-extraction` | 指定拒绝分类 |
-| `sk-ban-invalid-key` / `sk-ban-rate-limit` / `sk-ban-overloaded` | 401、429、529，适合测试客户端的耐心 |
-
-`sk-ban-organization` 和 `sk-ban-frontier` 分别是团队版、科研版的别名。
+| `sk-ban-oauth` | 403. Your organization doesn't allow OAuth. |
+| `sk-ban-credential` | 400. This credential is for Claude Code only. |
+| `sk-ban-forbidden` | 403. `Request not allowed` |
+| `sk-ban-fable` | 404. `claude-fable-5` is unavailable. All other models suspend your account as usual. |
+| `sk-ban-filter` / `sk-ban-filter-id` | Output blocked. The latter comes with a complimentary request ID. |
+| `sk-ban-cyber` / `sk-ban-bio` / `sk-ban-reasoning-extraction` | Choose your refusal category. |
+| `sk-ban-invalid-key` / `sk-ban-rate-limit` / `sk-ban-overloaded` | 401, 429, or 529. Test your client's patience. |
 
 </details>
 
-<details>
-<summary>我想自己开一家</summary>
+## Self-hosting
 
-推荐使用 pnpm 11+、Node.js 22.19+（LTS 版）。
+We recommend pnpm 11+ and Node.js 22.19+ (LTS).
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-本地地址为 `http://127.0.0.1:8787`，OpenAI 客户端在末尾加 `/v1`。
+Use `http://127.0.0.1:8787` locally. For OpenAI clients, append `/v1`.
 
-- `pnpm run check` 跑完类型检查、测试、打包和本地 SDK 联调。
-- `pnpm build` 只打包。
-- `pnpm run deploy` 发布到已登录的 Cloudflare 账户。
+- `pnpm run check` runs type checks, tests, a build, and local SDK integration tests.
+- `pnpm build` builds the Worker without deploying it.
+- `pnpm run deploy` deploys to the Cloudflare account you're signed in to.
 
-`GET /v1/models` 查看菜单，`POST /v1/messages/count_tokens` 粗估输入长度。`/v1/messages`、`/v1/chat/completions` 和 `/v1/responses` 都支持流式拒绝。
-
-</details>
+`GET /v1/models` lists the menu. `POST /v1/messages/count_tokens` estimates input tokens. `/v1/messages`, `/v1/chat/completions`, and `/v1/responses` all support streaming refusals.
 
 ## License
 

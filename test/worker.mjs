@@ -24,7 +24,7 @@ try {
   assert(native.data.some(x => x.id === request.model))
   await assert.rejects(claude.messages.create(request), err =>
     err.status === 403 && err.error.error.details.error_code === 'verification_required')
-  const auto = new Anthropic({ apiKey: 'sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG', baseURL, maxRetries: 0 })
+  const auto = new Anthropic({ apiKey: 'sk-ban-d2a7b7bac7967e31517360df814054351be584ff', baseURL, maxRetries: 0 })
   const question = { ...request, messages: [{ role: 'user', content: '你好？' }] }
   for (const turn of [question, { ...request, model: 'claude-opus-5-5' }]) {
     const refusal = await auto.messages.stream(turn).finalMessage()

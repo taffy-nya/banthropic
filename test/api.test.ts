@@ -131,7 +131,7 @@ describe('selection and isolation', () => {
 })
 
 describe('automatic scenarios', () => {
-  const example = 'sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG'
+  const example = 'sk-ban-d2a7b7bac7967e31517360df814054351be584ff'
   const headers = new Headers({ 'x-api-key': example })
   afterEach(() => vi.restoreAllMocks())
 
