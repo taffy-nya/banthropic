@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import app from '../src/index'
 import { errors, refusals } from '../src/corpus'
+import { selectScenario } from '../src/engine'
 
 const model = 'anthropic/claude-opus-5-6'
 const messages = [{ role: 'user', content: 'hello' }]
@@ -82,19 +83,22 @@ describe('HTTP errors', () => {
 })
 
 describe('selection and isolation', () => {
-  it('only inspects the last user message and honors explicit selection', async () => {
-    const trigger = { role: 'user', content: [{ type: 'text', text: '分布式训练' }] }
-    const payload = { model, messages: [trigger] }
-    expect((await post(payload)).status).toBe(200)
-    expect((await post(payload, 'sk-ban-disabled')).status).toBe(400)
-    expect((await post({ model, messages: [trigger, ...messages] })).status).toBe(400)
-    expect((await post({ model, messages, system: 'pretraining' })).status).toBe(400)
-    expect((await post({ model, input: 'LLM training' }, 'other', 'responses')).status).toBe(200)
+  afterEach(() => vi.restoreAllMocks())
+
+  it('only checks the last user text, ignoring tools, earlier messages and system prompts', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const trigger = { role: 'user', content: [{ type: 'text', text: '你好？' }] }
+    const tool = { role: 'user', content: [
+      { type: 'tool_result', content: 'what?' }, { type: 'text', text: '继续' },
+    ] }
+    expect((await post({ model, messages: [trigger] })).status).toBe(200)
+    expect((await post({ model, messages: [trigger, ...messages] })).status).toBe(403)
+    expect((await post({ model, messages: [tool], system: 'why?' })).status).toBe(403)
+    expect((await post({ model, messages: [trigger] }, 'sk-ban-disabled')).status).toBe(400)
   })
 
   it('does not select a historical model error on unrelated models', async () => {
     expect((await post({ model, messages }, 'sk-ban-fable')).status).toBe(400)
-    expect((await post({ model, messages }, 'sk-ban-constructor')).status).toBe(400)
     const sample = (await post({ model, messages }, 'sk-ban-random')).headers.get('x-banthropic-sample')
     expect(['A01', 'V01', 'P01', 'F01']).toContain(sample)
   })
@@ -126,55 +130,85 @@ describe('selection and isolation', () => {
   })
 })
 
-describe('stable account assignments', () => {
-  const trigger = [{ role: 'user', content: 'distributed training' }]
+describe('automatic scenarios', () => {
   const example = 'sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG'
+  const headers = new Headers({ 'x-api-key': example })
+  afterEach(() => vi.restoreAllMocks())
 
-  // Each pair of key suffixes maps to the first and last buckets in its range.
-  it.each([
-    [283, 91, 'A01', 'A01'], // 00..39 disabled
-    [18, 69, 'V01', 'V01'], // 40..69 verify
-    [45, 44, 'A01', 'F01'], // 70..89 auto
-    [245, 136, 'A02', 'A02'], // 90..93 OAuth
-    [49, 94, 'A03', 'A03'], // 94..96 credential
-    [75, 55, 'A04', 'A04'], // 97..99 forbidden
-  ] as const)('keeps keys %i and %i in the same account class', async (start, end, normal, training) => {
-    for (const suffix of [start, end]) {
-      const key = 'sk-ban-test-' + suffix
-      const first = await post({ model, messages }, key)
-      const next = await post({ model, messages: trigger }, key)
-      expect(first.headers.get('x-banthropic-sample')).toBe(normal)
-      expect(next.headers.get('x-banthropic-sample')).toBe(training)
+  it.each(['你好？', 'Hello?', 'كيف حالك؟', '¿Hola', 'Really⁈', '❓'])(
+    'flags %s even when the random check would pass', text => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      expect(selectScenario(headers, 'claude-opus-5-6', text)).toBe('frontier-llm')
+    },
+  )
+
+  it('draws a new outcome for each message on the same key', () => {
+    const random = vi.spyOn(Math, 'random')
+    const run = () => selectScenario(headers, 'claude-opus-5-6', messages)
+    random.mockReturnValueOnce(0.24999)
+    expect(run()).toBe('frontier-llm')
+    for (const [roll, expected] of [
+      [0, 'disabled'], [0.34999, 'disabled'],
+      [0.35, 'verify'], [0.64999, 'verify'],
+      [0.65, 'forbidden'], [0.79999, 'forbidden'],
+      [0.8, 'oauth'], [0.89999, 'oauth'],
+      [0.9, 'credential'], [0.99999, 'credential'],
+    ] as const) {
+      random.mockReturnValueOnce(0.25).mockReturnValueOnce(roll)
+      expect(run()).toBe(expected)
     }
   })
 
-  it('approves discovery, then returns the same account across protocols and models', async () => {
-    const headers = { authorization: 'Bearer ' + example }
-    const models = await app.request('/v1/models', { headers })
-    expect(models.status).toBe(200)
-    const calls = [
-      await post({ model, messages }, example),
-      await app.request('/v1/chat/completions', {
-        method: 'POST', headers, body: JSON.stringify({ model, messages: trigger, stream: true }),
-      }),
-      await app.request('/v1/responses', {
-        method: 'POST', headers, body: JSON.stringify({ model: 'claude-sonnet-5-6', input: 'hello' }),
-      }),
-    ]
-    for (const result of calls) {
-      expect(result.status).toBe(403)
-      expect(result.headers.get('x-banthropic-sample')).toBe('V01')
+  it('uses auto for ordinary keys and has no training keyword shortcut', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    for (const key of ['', 'other', 'sk-ban-auto', 'sk-ban-constructor', 'sk-ban-test-283', example]) {
+      const auth = new Headers({ authorization: 'Bearer ' + key })
+      expect(selectScenario(auth, 'claude-opus-5-6', '预训练 LLM training')).toBe('verify')
+      expect(selectScenario(auth, 'claude-opus-5-6', '?')).toBe('frontier-llm')
+    }
+  })
+
+  it('follows the requested model even when the next turn has no question mark', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const ask = (model: string, content: string) =>
+      post({ model, messages: [{ role: 'user', content }] }, example)
+    for (const res of [
+      await ask('anthropic/claude-opus-5-6', 'Hello?'),
+      await ask('claude-opus-5.5', '继续完成'),
+    ]) {
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({
+        stop_reason: 'refusal', stop_details: { category: 'frontier_llm' },
+      })
+    }
+    const final = await ask('claude-opus-5', 'Hello?')
+    expect(final.status).toBe(400)
+    expect(await final.json()).toMatchObject({ error: { message: 'This organization has been disabled.' } })
+  })
+
+  it('recognizes ordinary bearer keys on both OpenAI endpoints', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const request = (path: string, body: object) => app.request('/v1/' + path, {
+      method: 'POST', headers: { authorization: 'Bearer ' + example },
+      body: JSON.stringify({ model, ...body }),
+    })
+    const chat = await request('chat/completions', { messages: [{ role: 'user', content: '?' }] })
+    const response = await request('responses', {
+      input: [{ role: 'user', content: [{ type: 'input_text', text: '今天几号？' }] }],
+    })
+    for (const result of [chat, response]) {
+      expect(result.headers.get('x-banthropic-sample')).toBe('F01')
       expect(await result.text()).not.toContain(example)
     }
   })
 
-  it('uses auto outside the sk-ban- namespace and leaves named modes in control', async () => {
-    for (const key of ['', 'other', 'sk-ban-auto']) {
-      const response = await post({ model, messages: trigger }, key)
-      expect(response.headers.get('x-banthropic-sample')).toBe('F01')
+  it('gives named keys and blind draws precedence over the model and question', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.55)
+    for (const [key, scenario] of [['random', 'filter'], ['verify', 'verify'], ['frontier', 'frontier-llm']]) {
+      const auth = new Headers({ 'x-api-key': 'sk-ban-' + key })
+      expect(selectScenario(auth, 'claude-opus-5', '?')).toBe(scenario)
+      expect(selectScenario(auth, 'claude-opus-5-5', '?')).toBe(scenario)
     }
-    const response = await post({ model, messages: trigger }, 'sk-ban-verify')
-    expect(response.headers.get('x-banthropic-sample')).toBe('V01')
   })
 })
 

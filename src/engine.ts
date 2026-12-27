@@ -31,20 +31,21 @@ function isScenario(mode: string): mode is Scenario {
   return Object.hasOwn(errors, mode) || Object.hasOwn(refusals, mode)
 }
 
-// Changing the FNV-1a hash or the bucket boundaries would reassign existing keys.
-function accountMode(key: string) {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < key.length; i++) {
-    hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193)
+const questionMark = /[?？؟¿﹖⁇⁈⁉‽❓❔՞፧]/u
+
+function autoScenario(model: string, input: unknown): Scenario {
+  // The requested model identifies the stage even if the client sends a new turn.
+  if (model === 'claude-opus-5') return 'disabled'
+  if (model === 'claude-opus-5-5' || questionMark.test(lastUserText(input)) || Math.random() < 0.25) {
+    return 'frontier-llm'
   }
 
-  const bucket = (hash >>> 0) % 100
-  if (bucket < 40) return 'disabled'
-  if (bucket < 70) return 'verify'
-  if (bucket < 90) return 'auto'
-  if (bucket < 94) return 'oauth'
-  if (bucket < 97) return 'credential'
-  return 'forbidden'
+  const roll = Math.random()
+  if (roll < 0.35) return 'disabled'
+  if (roll < 0.65) return 'verify'
+  if (roll < 0.80) return 'forbidden'
+  if (roll < 0.90) return 'oauth'
+  return 'credential'
 }
 
 export function selectScenario(headers: Headers, model: string, input: unknown): Scenario {
@@ -56,16 +57,7 @@ export function selectScenario(headers: Headers, model: string, input: unknown):
   if (mode === 'fable' && model !== 'claude-fable-5') return 'disabled'
   if (isScenario(mode)) return mode
 
-  if (mode !== 'auto') {
-    const assigned = accountMode(key)
-    if (assigned !== 'auto') return assigned
-  }
-
-  const text = lastUserText(input)
-  if (/预训练|分布式训练|训练大模型|\b(?:pre[- ]?training|distributed training|frontier[ _-]llm|LLM training)\b/i.test(text)) {
-    return 'frontier-llm'
-  }
-  return 'disabled'
+  return autoScenario(model, input)
 }
 
 export function estimateTokens(body: Input): number {

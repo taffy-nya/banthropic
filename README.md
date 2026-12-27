@@ -14,17 +14,12 @@ POST /v1/messages    400  This organization has been disabled.
 
 我们把从注册到封号的流程缩短到了一次 API 调用。
 
-```sh
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-在你喜欢的客户端里填入下方地址、模型和 API Key，发一句「你好」。
+在你喜欢的客户端里填入下方地址、模型和 API Key，发一句「你好」。想体验自动降级，可以试试「你好？」。
 
 | 接入方式 | Base URL | 模型 |
 | --- | --- | --- |
-| Anthropic Messages | `http://127.0.0.1:8787` | `claude-opus-5-6` |
-| OpenAI Chat Completions / Responses | `http://127.0.0.1:8787/v1` | `anthropic/claude-opus-5-6` |
+| Anthropic Messages | `https://banthropic.taffynya.workers.dev` | `claude-opus-5-6` |
+| OpenAI Chat Completions / Responses | `https://banthropic.taffynya.workers.dev/v1` | `anthropic/claude-opus-5-6` |
 
 ## 如何获取 API Key？
 
@@ -36,9 +31,7 @@ pnpm dev
 sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG
 ```
 
-同一个 Key 共享同一个账户状态。换个 Key 确实有可能解决当前的报错。
-
-我们不保证您的账户状态。
+所有普通 Key 均享有动态账户状态。无需更换 Key 即可体验不同的报错。
 
 ## 选择套餐
 
@@ -46,11 +39,23 @@ sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG
 
 | 套餐 | API Key | 权益 |
 | --- | --- | --- |
-| 自动 | `sk-ban-auto` | 问好封号，聊预训练触发 `frontier_llm` |
+| 自动 | `sk-ban-auto` | Opus 5.6 有问号必触发 `frontier_llm`，没问号也有 25% 的机会 |
 | 个人 | `sk-ban-verify` | 先证明你是你 |
 | 团队 | `sk-ban-disabled` | 一人调用，全组停用 |
 | 科研 | `sk-ban-frontier-llm` | HTTP 200，输出 0 tokens |
 | 盲盒 | `sk-ban-random` | 封号、验证、内容过滤、前沿模型限制，四选一 |
+
+### 自动降级
+
+普通 Key 默认使用自动套餐。支持自动切换模型的客户端有机会体验完整流程。
+
+```text
+Opus 5.6  →  frontier_llm
+Opus 5.5  →  frontier_llm
+Opus 5    →  This organization has been disabled.
+```
+
+每次请求按当前模型处理。Opus 5.5 无需问号，直接选 Opus 5 可以跳过前两步。
 
 <details>
 <summary>我遇到的不是这几种</summary>
@@ -73,6 +78,13 @@ sk-ban-7Vq3mK9wBx2NpR8tY4cJ6hFdLsAeU5zG
 <summary>我想自己开一家</summary>
 
 推荐使用 pnpm 11+、Node.js 22.19+（LTS 版）。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+本地地址为 `http://127.0.0.1:8787`，OpenAI 客户端在末尾加 `/v1`。
 
 - `pnpm run check` 跑完类型检查、测试、打包和本地 SDK 联调。
 - `pnpm build` 只打包。
